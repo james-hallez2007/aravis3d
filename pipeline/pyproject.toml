@@ -1,0 +1,27 @@
+[project]
+name = "aravis-pipeline"
+version = "0.1.0"
+description = "Data pipeline for Aravis 3D: OpenStreetMap, Camptocamp, IGN LiDAR HD, terrain analysis"
+requires-python = ">=3.11"
+dependencies = [
+  "requests>=2.32",
+  "numpy>=2.0",
+  "rasterio>=1.4",
+  "pyproj>=3.6",
+  "shapely>=2.0",
+  "sqlalchemy>=2.0",
+  "psycopg[binary]>=3.2",
+  "scikit-image>=0.24",
+  "pillow>=10",
+  "anthropic>=0.40",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8"]
+
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+packages = ["aravis"]

@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Aravis 3D</title>
+    <meta name="description" content="3D winter map of La Clusaz, Manigod and the Aravis: slope angles, sun and shadows, pistes and ski-touring routes." />
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <div id="globe"></div>
+    <div id="loading" class="toast" data-i18n="loadingTerrain">Loading terrain…</div>
+
+    <aside id="panel" aria-label="Map controls">
+      <header>
+        <div>
+          <h1>Aravis 3D</h1>
+          <p class="sub" data-i18n="subtitle">La Clusaz · Manigod · Aravis</p>
+        </div>
+        <div class="lang" role="group" aria-label="Language">
+          <button type="button" data-lang="en">EN</button>
+          <button type="button" data-lang="fr">FR</button>
+        </div>
+        <button type="button" id="collapse" class="icon" aria-expanded="true" aria-controls="panel-body" title="Hide panel">–</button>
+      </header>
+
+      <div id="panel-body">
+        <section>
+          <h2 data-i18n="base">Base map</h2>
+          <div class="seg" role="radiogroup">
+            <label><input type="radio" name="base" value="relief" checked /><span data-i18n="relief">Relief</span></label>
+            <label><input type="radio" name="base" value="ortho" /><span data-i18n="ortho">Aerial photo</span></label>
+            <label><input type="radio" name="base" value="plan" /><span data-i18n="plan">Plan IGN</span></label>
+          </div>
+        </section>
+
+        <section>
+          <h2 data-i18n="layers">Layers</h2>
+          <label class="row"><input type="checkbox" id="lyr-slope" checked /><span data-i18n="slope">Slope angle</span></label>
+          <ul class="legend" id="slope-legend"></ul>
+          <p class="hint" data-i18n="slopeHint">Shown when zoomed in. Computed from the terrain model.</p>
+          <label class="row"><input type="checkbox" id="lyr-aspect" /><span data-i18n="aspect">Aspect</span></label>
+          <label class="row"><input type="checkbox" id="lyr-pistes" checked /><span data-i18n="pistes">Pistes and lifts</span></label>
+          <label class="row"><input type="checkbox" id="lyr-routes" checked /><span data-i18n="routes">Routes</span></label>
+          <ul class="legend lines">
+            <li><i class="ln solid"></i><span data-i18n="legendPublished">Track published at the source</span></li>
+            <li><i class="ln dashed"></i><span data-i18n="legendApprox">Approximate, drawn from the description</span></li>
+          </ul>
+          <label class="row"><input type="checkbox" id="lyr-summits" checked /><span data-i18n="summits">Summits and huts</span></label>
+          <p class="hint" id="data-note" hidden></p>
+        </section>
+
+        <section>
+          <h2 data-i18n="sun">Sun and shadows</h2>
+          <div class="sun">
+            <label><span data-i18n="date">Date</span><input type="date" id="sun-date" /></label>
+            <label class="time"><span data-i18n="time">Time</span>
+              <input type="range" id="sun-time" min="420" max="1200" step="10" value="660" />
+              <output id="sun-time-out">11:00</output>
+            </label>
+          </div>
+          <label class="row"><input type="checkbox" id="shadows" checked /><span data-i18n="shadows">Cast shadows</span></label>
+        </section>
+
+        <p class="disclaimer" data-i18n="disclaimer">Not a guide. Lines may be wrong. Check the avalanche bulletin and conditions before you go.</p>
+      </div>
+    </aside>
+
+    <article id="route-card" hidden aria-live="polite">
+      <button type="button" class="icon close" id="route-close" data-i18n-title="close" title="Close">×</button>
+      <p class="summit" id="rc-summit"></p>
+      <h2 id="rc-title"></h2>
+      <dl id="rc-facts"></dl>
+      <p class="terrain-head" id="rc-terrain-head" hidden data-i18n="fromTerrain">From the LiDAR terrain</p>
+      <dl id="rc-terrain"></dl>
+      <p class="approx" id="rc-approx" hidden data-i18n="approx">Approximate line drawn from the description</p>
+      <p class="actions">
+        <button type="button" id="rc-gpx" data-i18n="gpx">Download GPX</button>
+        <a id="rc-source" target="_blank" rel="noopener" data-i18n="source">Source</a>
+      </p>
+      <p class="licence" id="rc-licence"></p>
+    </article>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

@@ -1,0 +1,21 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Node
+node_modules/
+web/dist/
+
+# Secrets: never commit these
+.env
+
+# Big data lives outside git
+data/raw/
+data/work/
+*.tif
+*.tif.aux.xml
+*.vrt
+.pytest_cache/
+*.egg-info/

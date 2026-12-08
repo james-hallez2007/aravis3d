@@ -1,0 +1,24 @@
+{
+  "name": "Aravis 3D",
+  "description": "La Clusaz, Manigod and the Aravis chain. Approximate box: confirm it in QGIS against the LiDAR HD tile grid.",
+  "bbox_wgs84": {
+    "west": 6.25,
+    "south": 45.77,
+    "east": 6.58,
+    "north": 46.02
+  },
+  "start_view": {
+    "lon": 6.355,
+    "lat": 45.885,
+    "height_m": 4300,
+    "heading_deg": 75,
+    "pitch_deg": -20
+  },
+  "avalanche_massif": "Aravis",
+  "slope_bands_deg": [
+    30,
+    35,
+    40,
+    45
+  ]
+}

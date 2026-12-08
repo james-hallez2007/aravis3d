@@ -1,0 +1,101 @@
+/* Aravis 3D viewer
+   VOICE   calm, technical, like a printed IGN map legend
+   IDEA    a folded map card floating over the relief
+   COLOUR  white card, near-black ink, ultramarine for routes, Alpine slope colours
+   TYPE    system sans, four sizes
+   LAYOUT  full-screen globe, control card top-left, route card bottom-left; bottom sheet on phones */
+:root {
+  --ink: #16181d;
+  --muted: #5d6270;
+  --line: #dfe2e8;
+  --card: rgba(255, 255, 255, 0.94);
+  --accent: #1d2bd8;
+  --radius: 12px;
+  font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  color: var(--ink);
+}
+* { box-sizing: border-box; min-width: 0; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: #0c0e12; }
+#globe { position: absolute; inset: 0; }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+
+/* Control card */
+#panel {
+  position: absolute; top: 12px; left: 12px; width: 300px; max-height: calc(100% - 24px); overflow: auto;
+  background: var(--card); backdrop-filter: blur(8px); border-radius: var(--radius);
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.25);
+}
+#panel header { display: flex; align-items: center; gap: 8px; padding: 14px 14px 10px; border-bottom: 1px solid var(--line); }
+#panel header > div:first-child { flex: 1; }
+h1 { margin: 0; font-size: 20px; line-height: 1.1; letter-spacing: -0.01em; }
+.sub { margin: 2px 0 0; color: var(--muted); font-size: 13px; }
+section { padding: 10px 14px; border-bottom: 1px solid var(--line); }
+h2 { margin: 0 0 6px; font-size: 13px; font-weight: 650; color: var(--muted); }
+.row { display: flex; align-items: center; gap: 8px; min-height: 32px; cursor: pointer; }
+input[type="checkbox"], input[type="radio"] { width: 18px; height: 18px; accent-color: var(--accent); margin: 0; }
+.hint { margin: 2px 0 6px 26px; color: var(--muted); font-size: 12.5px; }
+.disclaimer { margin: 0; padding: 10px 14px 14px; color: var(--muted); font-size: 12.5px; }
+
+button, .seg label span, #rc-source {
+  font: inherit; font-size: 13px; border: 1px solid var(--line); background: #fff; color: var(--ink);
+  border-radius: 8px; padding: 6px 10px; min-height: 32px; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center;
+}
+button:focus-visible, input:focus-visible, a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.icon { width: 32px; justify-content: center; padding: 0; font-size: 18px; }
+.lang { display: flex; }
+.lang button { border-radius: 0; padding: 4px 8px; }
+.lang button:first-child { border-radius: 8px 0 0 8px; }
+.lang button:last-child { border-radius: 0 8px 8px 0; border-left: 0; }
+.lang button[aria-pressed="true"] { background: var(--ink); color: #fff; border-color: var(--ink); }
+
+.seg { display: flex; gap: 6px; flex-wrap: wrap; }
+.seg input { position: absolute; opacity: 0; pointer-events: none; }
+.seg input:checked + span { background: var(--ink); color: #fff; border-color: var(--ink); }
+.seg input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.legend { list-style: none; margin: 2px 0 2px 26px; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 10px; font-size: 12.5px; }
+.legend li { display: flex; align-items: center; gap: 5px; }
+.legend i { width: 14px; height: 10px; border-radius: 2px; display: inline-block; }
+
+.legend.lines { flex-direction: column; gap: 3px; margin-bottom: 4px; }
+.ln { width: 22px !important; height: 6px !important; border-radius: 3px; background: #e4007c; box-shadow: 0 0 0 1.5px #fff, 0 0 0 2.5px #c9ccd3; }
+.ln.dashed { background: repeating-linear-gradient(90deg, #e4007c 0 6px, transparent 6px 10px); }
+.terrain-head { margin: 4px 0 2px; font-size: 12.5px; font-weight: 650; color: var(--muted); }
+.sun { display: grid; gap: 6px; }
+.sun label { display: grid; grid-template-columns: 52px minmax(0, 1fr) auto; align-items: center; gap: 8px; font-size: 13px; }
+.sun input[type="date"] { font: inherit; font-size: 14px; border: 1px solid var(--line); border-radius: 8px; padding: 4px 6px; grid-column: span 2; }
+.sun input[type="range"] { width: 100%; accent-color: var(--accent); }
+output { font-variant-numeric: tabular-nums; font-weight: 600; width: 44px; text-align: right; }
+
+/* Route card */
+#route-card {
+  position: absolute; left: 324px; bottom: 36px; width: 340px; padding: 14px 16px; background: var(--card);
+  border-radius: var(--radius); box-shadow: 0 6px 24px rgba(0, 0, 0, 0.25); border-top: 4px solid #e4007c;
+}
+#route-card h2 { font-size: 18px; color: var(--ink); margin: 0 0 8px; line-height: 1.2; text-wrap: balance; }
+.summit { margin: 0; color: var(--muted); font-size: 13px; }
+.close { position: absolute; top: 8px; right: 8px; }
+dl { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px 12px; margin: 0 0 8px; font-size: 13.5px; }
+dt { color: var(--muted); }
+dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; }
+.approx { margin: 0 0 8px; font-size: 12.5px; color: var(--muted); border-left: 3px dashed #e4007c; padding-left: 8px; }
+.actions { display: flex; gap: 8px; margin: 0 0 6px; }
+#rc-gpx { background: var(--accent); color: #fff; border-color: var(--accent); }
+.licence { margin: 0; font-size: 11.5px; color: var(--muted); }
+
+.toast {
+  position: absolute; top: 14px; left: 50%; transform: translateX(-50%); padding: 6px 12px; border-radius: 999px;
+  background: rgba(22, 24, 29, 0.85); color: #fff; font-size: 13px; pointer-events: none;
+}
+.toast.done { opacity: 0; transition: opacity 0.6s; }
+
+/* Cesium's credit line: keep it readable on the relief */
+.cesium-widget-credits { font-size: 11px !important; }
+
+/* Phones: the panel becomes a bottom sheet, the route card sits above it */
+@media (max-width: 640px) {
+  #panel { top: auto; bottom: 0; left: 0; right: 0; width: auto; max-height: 55%; border-radius: var(--radius) var(--radius) 0 0; }
+  #panel.collapsed #panel-body { display: none; }
+  #route-card { left: 8px; right: 8px; width: auto; bottom: auto; top: 8px; }
+}
+#panel.collapsed #panel-body { display: none; }
