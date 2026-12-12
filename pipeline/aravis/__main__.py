@@ -20,6 +20,8 @@ def main() -> None:
     sub.add_parser("osm", help="pistes, lifts, summits and huts from OpenStreetMap")
     r = sub.add_parser("routes", help="ski-touring routes from Camptocamp")
     r.add_argument("--limit", type=int, help="only the first N routes (for a quick test)")
+    r.add_argument("--activities", default="skitouring",
+                   help="comma-separated Camptocamp activities, e.g. skitouring,snow_ice_mixed,mountain_climbing")
     f = sub.add_parser("terrain-fast", help="terrain for analysis from Mapterhorn tiles (fast)")
     f.add_argument("--zoom", type=int, default=15, choices=[13, 14, 15, 16])
     f.add_argument("--res", type=float, default=2.0, choices=[1.0, 2.0, 5.0])
@@ -39,7 +41,7 @@ def main() -> None:
         osm.run()
     elif args.cmd == "routes":
         from aravis import camptocamp
-        camptocamp.run(limit=args.limit)
+        camptocamp.run(limit=args.limit, activities=tuple(a.strip() for a in args.activities.split(",") if a.strip()))
     elif args.cmd == "terrain-fast":
         from aravis import mapterhorn
         mapterhorn.run(zoom=args.zoom, res_m=args.res)

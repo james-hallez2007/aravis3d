@@ -1,11 +1,11 @@
 // Loads Mapterhorn terrain tiles (Terrarium-encoded WebP, 512 px), decodes them to heights,
-// and keeps a small in-memory cache. Used by the 3D terrain and by the computed layers.
+// and keeps a small in-memory cache. Runs inside the background workers (src/tile.worker.ts).
 import { decodeTerrarium } from "./analysis.ts";
 import { TERRAIN_URL, TERRAIN_MAX_ZOOM } from "./config.ts";
 
 export const TILE_SIZE = 512;
-const MAX_CACHED_TILES = 96; // about 1 MB each
-const MAX_PARALLEL = 8;
+const MAX_CACHED_TILES = 40; // about 1 MB each, per worker
+const MAX_PARALLEL = 6; // downloads at once, per worker
 
 const cache = new Map<string, Promise<Float32Array | null>>();
 let inFlight = 0;

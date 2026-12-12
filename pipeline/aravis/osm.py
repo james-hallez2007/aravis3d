@@ -28,6 +28,8 @@ def overpass_query(b: BBox) -> str:
   node["natural"~"^(peak|saddle)$"]({bb});
   node["tourism"="alpine_hut"]({bb});
   way["natural"="cliff"]({bb});
+  node["aerialway"="station"]({bb});
+  node["place"~"^(village|hamlet)$"]({bb});
 );
 out geom;"""
 

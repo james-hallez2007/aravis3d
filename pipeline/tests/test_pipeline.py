@@ -234,3 +234,45 @@ def test_missing_tile_falls_back_to_parent():
     got = mapterhorn.heights_for(lambda z, x, y: _encode_terrarium(parent) if z == 9 else None, 10, 3, 2)
     assert got.shape == (512, 512)
     assert got[0, 0] == pytest.approx(parent[0, 256], abs=0.01)  # x=3 -> right half, y=2 -> top half of parent (9, 1, 1)
+
+
+# ---------- richer Camptocamp data and draped lines ----------
+
+def test_excerpt_strips_markup_and_cuts_at_a_sentence():
+    text = "## Montée\n[img=123 right/]Depuis le [[waypoints/39996|Col des Aravis]], monter *plein nord*. " + "Suivre la combe. " * 60
+    e = camptocamp.excerpt(text, 120)
+    assert e.startswith("Montée Depuis le Col des Aravis, monter plein nord.")
+    assert "[" not in e and "*" not in e and e.endswith(" …") and len(e) <= 125
+
+
+def test_start_points_outings_activity_and_languages():
+    doc = {**C2C_DOC,
+           "activities": ["snow_ice_mixed", "skitouring"],
+           "locales": C2C_DOC["locales"] + [{"lang": "en", "title": "North couloir", "description": "Steep. Short."}],
+           "associations": {
+               "waypoints": [
+                   {"waypoint_type": "summit", "elevation": 2383, "locales": [{"lang": "fr", "title": "Paré de Joux"}]},
+                   {"waypoint_type": "access", "elevation": 1486, "locales": [{"lang": "fr", "title": "Col des Aravis"}]},
+               ],
+               "recent_outings": {"total": 7, "documents": [
+                   {"date_start": "2026-01-12", "condition_rating": "average"},
+                   {"date_start": "2026-02-03", "condition_rating": "good"},
+               ]},
+           }}
+    p = camptocamp.route_properties(doc)
+    assert p["activity"] == "skitouring"  # ski touring wins when a route has several activities
+    assert p["start"] == [{"name": "Col des Aravis", "elevation": 1486}]
+    assert p["outings"]["total"] == 7 and p["outings"]["last_date"] == "2026-02-03" and p["outings"]["last_condition"] == "good"
+    assert p["description_en"] == "Steep. Short." and "description_fr" not in p  # the French locale has no text
+
+
+def test_drape_adds_heights_every_15_m(synthetic_dem):
+    vrt, _, _, (x0, y0, _) = synthetic_dem
+    from pyproj import Transformer
+    to_ll = Transformer.from_crs("EPSG:2154", "EPSG:4326", always_xy=True)
+    a = to_ll.transform(x0 + 200, y0 - 1000)
+    b = to_ll.transform(x0 + 500, y0 - 1000)
+    line = metrics.drape([list(a), list(b)], vrt)
+    assert len(line) == 21 and all(len(c) == 3 for c in line)  # 300 m / 15 m + end point
+    drop = line[0][2] - line[-1][2]
+    assert drop == pytest.approx(300 * math.tan(math.radians(30)), rel=0.01)

@@ -1,19 +1,19 @@
 // Terrain and image layers for Cesium:
 //  - 3D terrain from Mapterhorn tiles
-//  - layers computed in the browser from the same heights: hillshade (the black-and-white look),
+//  - layers computed from the same heights: hillshade (the black-and-white look),
 //    slope bands (30-35, 35-40, 40-45, >45 degrees) and aspect
 //  - IGN aerial photos and Plan IGN
+// The downloading and the maths run in background workers (src/tiles.ts), so the page stays smooth.
 import * as Cesium from "cesium";
-import {
-  aspectColour, hillshade, metresPerPixel, rowLatitude, slopeAspect, slopeBand,
-} from "./analysis.ts";
-import { heightWindow, resample, sample, TILE_SIZE, type HeightWindow } from "./terrarium.ts";
+import type { LayerKind } from "./paint.ts";
+import { runTile, tileBusy } from "./tiles.ts";
 import { CREDITS, IGN_WMTS_URL } from "./config.ts";
+
+const TILE_SIZE = 512;
 
 // ---------- 3D terrain ----------
 
 const HEIGHTMAP_SIZE = 65; // samples per terrain tile edge
-let terrainPending = 0;
 
 export function createTerrainProvider(): Cesium.TerrainProvider {
   const n = HEIGHTMAP_SIZE;
@@ -23,29 +23,20 @@ export function createTerrainProvider(): Cesium.TerrainProvider {
     tilingScheme: new Cesium.WebMercatorTilingScheme(),
     credit: CREDITS.terrain,
     callback: (x, y, level) => {
-      if (terrainPending >= 12) return undefined; // "busy": Cesium asks again on a later frame
-      terrainPending++;
-      return heightWindow(level, x, y)
-        .then((w) => {
-          const out = new Float32Array(n * n); // rows run north to south, like the image tiles
-          if (!w) return out;
-          for (let r = 0; r < n; r++) {
-            for (let c = 0; c < n; c++) out[r * n + c] = sample(w, c / (n - 1), r / (n - 1));
-          }
-          return out;
-        })
-        .finally(() => terrainPending--);
+      if (tileBusy("heights")) return undefined; // "busy": Cesium asks again on a later frame
+      return runTile({ kind: "heights", z: level, x, y, n }).then((r) => r.heights ?? new Float32Array(n * n));
     },
   });
 }
 
 // ---------- Layers computed from the heights ----------
 
-type Painter = (w: HeightWindow, z: number, y: number, img: ImageData) => boolean;
+/** One-pixel stand-in for a tile with nothing to draw (cheaper than an empty 512 px image). */
+const blank = (rgba: [number, number, number, number]) => new ImageData(new Uint8ClampedArray(rgba), 1, 1);
 
 /**
- * A minimal Cesium imagery provider whose tiles are drawn in the browser.
- * Each 512 px tile is computed from the Mapterhorn tile with the same z/x/y.
+ * A minimal Cesium imagery provider whose 512 px tiles are painted by the background workers
+ * from the Mapterhorn tile with the same z/x/y.
  */
 class ComputedImageryProvider {
   readonly tilingScheme = new Cesium.WebMercatorTilingScheme();
@@ -59,15 +50,17 @@ class ComputedImageryProvider {
   readonly credit: Cesium.Credit;
   readonly proxy = undefined;
   readonly hasAlphaChannel: boolean;
-  private readonly paint: Painter;
+  private readonly kind: LayerKind;
   private readonly minDataLevel: number;
+  private readonly empty: ImageData;
 
-  constructor(opts: { paint: Painter; maximumLevel: number; minDataLevel: number; transparent: boolean; credit: string }) {
-    this.paint = opts.paint;
+  constructor(opts: { kind: LayerKind; maximumLevel: number; minDataLevel: number; transparent: boolean; credit: string }) {
+    this.kind = opts.kind;
     this.maximumLevel = opts.maximumLevel;
     this.minDataLevel = opts.minDataLevel;
     this.hasAlphaChannel = opts.transparent;
     this.credit = new Cesium.Credit(opts.credit);
+    this.empty = blank(opts.transparent ? [0, 0, 0, 0] : [214, 217, 222, 255]);
   }
 
   getTileCredits(): Cesium.Credit[] {
@@ -78,86 +71,24 @@ class ComputedImageryProvider {
     return undefined;
   }
 
-  requestImage(x: number, y: number, level: number): Promise<HTMLCanvasElement> {
-    const canvas = document.createElement("canvas");
-    canvas.width = canvas.height = TILE_SIZE;
-    if (level < this.minDataLevel) return Promise.resolve(canvas); // too coarse to be meaningful: leave empty
-    return heightWindow(level, x, y).then((w) => {
-      if (!w) return canvas;
-      const ctx = canvas.getContext("2d")!;
-      const img = ctx.createImageData(TILE_SIZE, TILE_SIZE);
-      if (this.paint(w, level, y, img)) ctx.putImageData(img, 0, 0);
-      return canvas;
-    });
+  // Cesium accepts ImageData as a tile image: no canvas needed on the page.
+  requestImage(x: number, y: number, level: number): Promise<ImageData> | undefined {
+    if (level < this.minDataLevel) return Promise.resolve(this.empty); // too coarse to be meaningful
+    if (tileBusy(this.kind)) return undefined; // "busy": Cesium asks again on a later frame
+    return runTile({ kind: this.kind, z: level, x, y }).then((r) =>
+      r.rgba ? new ImageData(r.rgba, TILE_SIZE, TILE_SIZE) : this.empty,
+    );
   }
 }
 
-function terrainAnalysis(w: HeightWindow, z: number, y: number) {
-  const heights = resample(w, TILE_SIZE);
-  return slopeAspect(heights, TILE_SIZE, (row) => metresPerPixel(z, rowLatitude(z, y, row, TILE_SIZE), TILE_SIZE));
-}
-
-const paintHillshade: Painter = (w, z, y, img) => {
-  const { slopeDeg, aspectDeg } = terrainAnalysis(w, z, y);
-  const d = img.data;
-  for (let i = 0, j = 0; i < slopeDeg.length; i++, j += 4) {
-    // Soft light from the north-west plus a little from above: a pale, paper-like relief.
-    const hs = 0.7 * hillshade(slopeDeg[i], aspectDeg[i], 315, 40) + 0.3 * hillshade(slopeDeg[i], aspectDeg[i], 0, 70);
-    const g = 70 + 180 * hs;
-    d[j] = g;
-    d[j + 1] = g;
-    d[j + 2] = Math.min(255, g + 6);
-    d[j + 3] = 255;
-  }
-  return true;
-};
-
-const paintSlope: Painter = (w, z, y, img) => {
-  const { slopeDeg } = terrainAnalysis(w, z, y);
-  const d = img.data;
-  let any = false;
-  for (let i = 0, j = 0; i < slopeDeg.length; i++, j += 4) {
-    const c = slopeBand(slopeDeg[i]);
-    if (!c) continue;
-    d[j] = c[0];
-    d[j + 1] = c[1];
-    d[j + 2] = c[2];
-    d[j + 3] = c[3];
-    any = true;
-  }
-  return any;
-};
-
-const paintAspect: Painter = (w, z, y, img) => {
-  const { slopeDeg, aspectDeg } = terrainAnalysis(w, z, y);
-  const d = img.data;
-  for (let i = 0, j = 0; i < slopeDeg.length; i++, j += 4) {
-    if (slopeDeg[i] < 20 || Number.isNaN(aspectDeg[i])) continue; // aspect only matters on real slopes
-    const c = aspectColour(aspectDeg[i]);
-    d[j] = c[0];
-    d[j + 1] = c[1];
-    d[j + 2] = c[2];
-    d[j + 3] = 140;
-  }
-  return true;
-};
-
-const asProvider = (p: ComputedImageryProvider) => p as unknown as Cesium.ImageryProvider;
-
-export const createHillshadeLayer = () =>
+const computedLayer = (kind: LayerKind, maximumLevel: number, minDataLevel: number, transparent: boolean) =>
   new Cesium.ImageryLayer(
-    asProvider(new ComputedImageryProvider({ paint: paintHillshade, maximumLevel: 17, minDataLevel: 0, transparent: false, credit: CREDITS.terrain })),
+    new ComputedImageryProvider({ kind, maximumLevel, minDataLevel, transparent, credit: CREDITS.terrain }) as unknown as Cesium.ImageryProvider,
   );
 
-export const createSlopeLayer = () =>
-  new Cesium.ImageryLayer(
-    asProvider(new ComputedImageryProvider({ paint: paintSlope, maximumLevel: 17, minDataLevel: 9, transparent: true, credit: CREDITS.terrain })),
-  );
-
-export const createAspectLayer = () =>
-  new Cesium.ImageryLayer(
-    asProvider(new ComputedImageryProvider({ paint: paintAspect, maximumLevel: 16, minDataLevel: 9, transparent: true, credit: CREDITS.terrain })),
-  );
+export const createHillshadeLayer = () => computedLayer("hillshade", 17, 0, false);
+export const createSlopeLayer = () => computedLayer("slope", 17, 9, true);
+export const createAspectLayer = () => computedLayer("aspect", 16, 9, true);
 
 // ---------- IGN layers ----------
 

@@ -17,7 +17,9 @@ from pyproj import Transformer
 from .settings import DATA_WORK, WEB_DATA, BBox, bbox, ensure_dirs, user_agent
 
 API = "https://api.camptocamp.org"
-ACTIVITIES = ("skitouring",)
+ACTIVITIES = ("skitouring",)  # add "snow_ice_mixed", "mountain_climbing" with --activities
+ACTIVITY_ORDER = ("skitouring", "snow_ice_mixed", "ice_climbing", "mountain_climbing", "rock_climbing", "hiking")
+EXCERPT_CHARS = 650
 PAUSE_S = 0.6
 TO_WGS84 = Transformer.from_crs("EPSG:3857", "EPSG:4326", always_xy=True)
 TO_MERCATOR = Transformer.from_crs("EPSG:4326", "EPSG:3857", always_xy=True)
@@ -61,6 +63,42 @@ def lines_wgs84(geom_detail: str | None) -> list[list[list[float]]]:
     return out
 
 
+def excerpt(text: str | None, limit: int = EXCERPT_CHARS) -> str | None:
+    """Plain-text start of a Camptocamp description: markup removed, cut at a sentence end."""
+    if not text:
+        return None
+    t = re.sub(r"\[img=[^\]]*\]", " ", text)  # image tags
+    t = re.sub(r"\[\[[^|\]]*\|([^\]]*)\]\]", r"\1", t)  # [[waypoints/123|Name]] -> Name
+    t = re.sub(r"\[/?[a-z]+[^\]]*\]", " ", t)  # other [tags]
+    t = re.sub(r"(^|\n)\s*#+\s*", r"\1", t)  # headings
+    t = re.sub(r"[*_`>]+", "", t)
+    t = re.sub(r"\s+", " ", t).strip()
+    if len(t) <= limit:
+        return t or None
+    cut = t[:limit]
+    end = max(cut.rfind(". "), cut.rfind("! "), cut.rfind("? "))
+    return (cut[: end + 1] if end > limit * 0.5 else cut.rsplit(" ", 1)[0]) + " …"
+
+
+def start_points(doc: dict) -> list[dict]:
+    """Access waypoints (car parks, villages, lift stations) linked to the route."""
+    out = []
+    for wp in (doc.get("associations") or {}).get("waypoints", []):
+        if wp.get("waypoint_type") == "access":
+            out.append({"name": pick_locale(wp.get("locales", [])).get("title"), "elevation": wp.get("elevation")})
+    return [p for p in out if p["name"]]
+
+
+def recent_outings(doc: dict) -> dict | None:
+    ro = (doc.get("associations") or {}).get("recent_outings") or {}
+    docs = [d for d in ro.get("documents", []) if d.get("date_start")]
+    if not docs:
+        return None
+    last = max(docs, key=lambda d: d["date_start"])
+    return {"total": ro.get("total", len(docs)), "last_date": last["date_start"], "last_condition": last.get("condition_rating"),
+            "url": f"https://www.camptocamp.org/outings?r={doc['document_id']}"}
+
+
 def route_properties(doc: dict) -> dict:
     loc = pick_locale(doc.get("locales", []))
     rid = doc["document_id"]
@@ -82,6 +120,17 @@ def route_properties(doc: dict) -> dict:
         "source": "camptocamp",
         "line_type": "published",
     }
+    acts = doc.get("activities") or []
+    props["activity"] = next((a for a in ACTIVITY_ORDER if a in acts), acts[0] if acts else "skitouring")
+    for l in doc.get("locales", []):
+        if l.get("lang") in ("fr", "en"):
+            text = excerpt(l.get("description")) or excerpt(l.get("summary"))
+            if text:
+                props[f"description_{l['lang']}"] = text
+    if starts := start_points(doc):
+        props["start"] = starts[:2]
+    if outings := recent_outings(doc):
+        props["outings"] = outings
     for k in KEEP_FIELDS:
         if doc.get(k) not in (None, [], ""):
             props[k] = doc[k]
@@ -104,9 +153,9 @@ def _get(session: requests.Session, path: str, **params) -> dict:
     return res.json()
 
 
-def list_route_ids(session: requests.Session, b: BBox) -> list[int]:
+def list_route_ids(session: requests.Session, b: BBox, activities: tuple[str, ...] = ACTIVITIES) -> list[int]:
     ids: list[int] = []
-    for act in ACTIVITIES:
+    for act in activities:
         offset = 0
         while True:
             page = _get(session, "/routes", bbox=bbox_3857(b), act=act, limit=100, offset=offset)
@@ -119,11 +168,11 @@ def list_route_ids(session: requests.Session, b: BBox) -> list[int]:
     return sorted(set(ids))
 
 
-def run(limit: int | None = None) -> None:
+def run(limit: int | None = None, activities: tuple[str, ...] = ACTIVITIES) -> None:
     ensure_dirs()
     session = requests.Session()
     session.headers["User-Agent"] = user_agent()
-    ids = list_route_ids(session, bbox())
+    ids = list_route_ids(session, bbox(), activities)
     if limit:
         ids = ids[:limit]
     raw, features, without_line = [], [], []

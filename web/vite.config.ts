@@ -16,6 +16,8 @@ export default defineConfig({
       ],
     }),
   ],
+  // The tile workers (src/tile.worker.ts) are ES modules, like the rest of the code.
+  worker: { format: "es" },
   server: {
     port: 5173,
     // config/area.json lives one folder up, shared with the pipeline

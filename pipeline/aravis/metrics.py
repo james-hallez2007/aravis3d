@@ -107,6 +107,29 @@ def route_metrics(coords_lonlat: list[list[float]], dem: Path, slope: Path, aspe
     }
 
 
+DRAPE_STEP_M = 15.0
+
+
+def drape(coords_lonlat: list[list[float]], dem: Path, step: float = DRAPE_STEP_M) -> list[list[float]]:
+    """The line resampled every `step` metres with terrain heights: [lon, lat, height_m].
+
+    The viewer uses the heights to draw a faint copy of the parts hidden behind a ridge.
+    """
+    with rasterio.open(dem) as d:
+        to_map = Transformer.from_crs("EPSG:4326", d.crs, always_xy=True)
+        to_ll = Transformer.from_crs(d.crs, "EPSG:4326", always_xy=True)
+        x, y = to_map.transform([c[0] for c in coords_lonlat], [c[1] for c in coords_lonlat])
+        pts = densify(np.column_stack([x, y]), step)
+        z = sample_raster(d, pts)
+    lon, lat = to_ll.transform(pts[:, 0], pts[:, 1])
+    out = []
+    for lo, la, h in zip(lon, lat, z):
+        out.append([round(float(lo), 6), round(float(la), 6)] + ([round(float(h), 1)] if np.isfinite(h) else []))
+    if any(len(c) == 2 for c in out):  # some points off the terrain: keep the line flat rather than half-draped
+        out = [c[:2] for c in out]
+    return out
+
+
 def run(resolution: float = 1.0) -> None:
     dem = DATA_WORK / f"mnt_{resolution:g}m.vrt"
     slope = DATA_WORK / f"slope_{resolution:g}m.tif"
@@ -117,6 +140,8 @@ def run(resolution: float = 1.0) -> None:
     path = WEB_DATA / "routes.geojson"
     fc = json.loads(path.read_text(encoding="utf-8"))
     for f in fc["features"]:
-        f["properties"]["metrics"] = route_metrics(f["geometry"]["coordinates"], dem, slope, aspect)
+        coords = f["geometry"]["coordinates"]
+        f["properties"]["metrics"] = route_metrics(coords, dem, slope, aspect)
+        f["geometry"]["coordinates"] = drape(coords, dem)
     path.write_text(json.dumps(fc, ensure_ascii=False), encoding="utf-8")
-    print(f"Added terrain metrics to {len(fc['features'])} route lines in {path}")
+    print(f"Added terrain metrics and heights to {len(fc['features'])} route lines in {path}")

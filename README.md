@@ -33,10 +33,14 @@ npm run dev
 Open http://localhost:5173. You get:
 
 - the real terrain (Mapterhorn tiles, which include IGN LiDAR HD) with a pale relief shading,
-- slope bands 30–35°, 35–40°, 40–45°, over 45° (zoom in; computed in your browser from the terrain),
+- slope bands 30–35°, 35–40°, 40–45°, over 45° (zoom in; computed in your browser from the terrain, in background workers so the page stays smooth),
 - aspect, IGN aerial photo and Plan IGN,
-- a date and time slider that moves the sun and casts real terrain shadows,
-- pistes, lifts, summits and huts, fetched live from OpenStreetMap until you run the pipeline.
+- a date and time slider that moves the sun, and terrain shadows you can turn on in the Sun tab,
+- pistes and lifts, and every summit, pass, hut and village as a small dot: only the main summits carry a name, hover a dot for its name and click it for its card.
+
+Moving around with a mouse or trackpad: drag to turn the view around a point, Shift + drag or right-drag to move, scroll or pinch to zoom. The compass button turns the view back to north; the house button returns to the start view. On a phone: one finger moves, two fingers zoom, turn and tilt.
+
+The map only draws a new picture when something changes, so it uses almost no battery when you leave it open.
 
 Tip: in the browser console, `viewer` is the Cesium viewer, handy for experiments.
 
@@ -58,7 +62,15 @@ Edit `.env` and put your e-mail in `CAMPTOCAMP_USER_AGENT` (Camptocamp asks API 
 python -m aravis osm                  # pistes, lifts, summits -> web/public/data/osm.geojson
 python -m aravis routes --limit 30    # 30 ski-touring routes from Camptocamp to start with
 python -m aravis routes               # then all of them (a few minutes; it pauses between calls on purpose)
+python -m aravis routes --activities skitouring,snow_ice_mixed,mountain_climbing   # also couloirs, ice and mixed, rock
 ```
+
+Each route keeps a short description (French and English when Camptocamp has them), its start point and its recent
+outings. After fetching routes again, run `python -m aravis metrics --res 2` again: it adds the terrain figures and the
+heights that let the map draw routes faintly where a ridge hides them.
+
+Shareable links: `http://localhost:5173/?route=<slug>` opens a route, `?summit=<slug>` a summit page
+(its routes, nearby places and "Download all (GPX)"), `&lang=fr` switches to French.
 
 Reload the viewer: routes appear in blue, and clicking one opens its card with grades and a GPX button. Routes that only have a text description are listed in `data/work/routes_without_line.json` for Milestone 5.
 
@@ -136,7 +148,10 @@ TEST_DATABASE_URL=postgresql+psycopg://aravis:aravis@localhost:5432/aravis_test 
 config/area.json        the area box, start view and slope bands (shared by everything)
 web/                    3D viewer: Vite + TypeScript + CesiumJS
   src/analysis.ts       slope, aspect and hillshade maths (tested)
+  src/paint.ts          turns slope and aspect into the coloured layers (tested)
   src/terrarium.ts      loads and decodes the Mapterhorn terrain tiles
+  src/tile.worker.ts    background worker: downloads tiles, decodes heights, paints layers
+  src/tiles.ts          sends tile jobs to the workers
   src/layers.ts         3D terrain, computed layers, IGN layers
   src/overlays.ts       pistes, lifts, summits, routes
   src/main.ts           the viewer and its controls
@@ -168,5 +183,6 @@ Strava data is not used: its API terms forbid showing other users' activities an
 ## Troubleshooting
 
 - **The map stays black**: open the browser console (F12). A red error about `tiles.mapterhorn.com` means a network or firewall problem.
+- **The map feels slow**: turn off "Cast shadows" in the Sun tab and the aspect colours in the Map tab, and close other heavy tabs. Chrome and Safari both work; Chrome is usually smoother for 3D.
 - **`pip install` fails on rasterio**: update pip (`python -m pip install -U pip`) and use Python 3.11–3.13, which have ready-made wheels.
 - **Port already in use**: something else uses 5173, 5432 or 8000; stop it or change the port in `web/vite.config.ts` / `docker-compose.yml`.
