@@ -81,6 +81,11 @@ def route_metrics(coords_lonlat: list[list[float]], dem: Path, slope: Path, aspe
         if d.crs and d.crs.to_epsg() == 2154:  # turn grid aspect into true (compass) aspect
             mean_lon = float(np.mean([c[0] for c in coords_lonlat]))
             asp = (asp + LAMBERT93_CONE * (mean_lon - LAMBERT93_MERIDIAN)) % 360
+    return summarise(pts, z, sl, asp)
+
+
+def summarise(pts: np.ndarray, z: np.ndarray, sl: np.ndarray, asp: np.ndarray) -> dict:
+    """The route numbers from samples every STEP_M metres: positions (m), heights, slopes and true aspects."""
     seg = np.hypot(*np.diff(pts, axis=0).T)
     dz = np.diff(z)
     valid_slope = sl[~np.isnan(sl)]

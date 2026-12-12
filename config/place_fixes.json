@@ -1,0 +1,17 @@
+{
+  "Roche Perfia": {
+    "osm_id": "node/343409871",
+    "old": [
+      6.513375,
+      45.914767
+    ],
+    "new": [
+      6.513911,
+      45.914718
+    ],
+    "lidar_m": 2500.3,
+    "published_m": 2499,
+    "method": "Highest LiDAR HD point within 400 m of the OpenStreetMap position (Wikipedia (45°54′52″N, 06°30′49″E)); 2500.3 m against 2499 m published",
+    "checked": "2026-12-12"
+  }
+}

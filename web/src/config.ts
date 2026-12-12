@@ -7,6 +7,11 @@ export const AREA = area;
 export const TERRAIN_URL = "https://tiles.mapterhorn.com/{z}/{x}/{y}.webp";
 export const TERRAIN_MAX_ZOOM = 17;
 
+/** Pre-built 3D terrain (quantized-mesh with normals) written by `python -m aravis terrain-tiles`. */
+export const TERRAIN_TILES_URL = `${import.meta.env.BASE_URL}terrain/`;
+/** Pre-rendered map images (winter relief, slope bands) written by `python -m aravis imagery-tiles`. */
+export const IMAGERY_URL = `${import.meta.env.BASE_URL}imagery/`;
+
 /** IGN Géoplateforme WMTS (no key needed for these layers). */
 export const IGN_WMTS_URL = "https://data.geopf.fr/wmts";
 

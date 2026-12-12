@@ -15,7 +15,13 @@ web/dist/
 data/raw/
 data/work/
 *.tif
+!pipeline/aravis/data/fr_ign_RAF20.tif
 *.tif.aux.xml
 *.vrt
 .pytest_cache/
 *.egg-info/
+
+# Pre-built 3D terrain (python -m aravis terrain-tiles): hundreds of MB, rebuilt from the pipeline
+web/public/terrain/
+# Backups written by place-fix and metrics-v2 --apply
+web/public/data/*.backup-*.geojson

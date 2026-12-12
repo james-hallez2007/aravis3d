@@ -71,6 +71,9 @@ def run() -> None:
         raise SystemExit("All Overpass servers failed. Try again in a few minutes.")
     fc = to_geojson(answer)
     fc["attribution"] = "© OpenStreetMap contributors, ODbL 1.0"
+    from .places import apply_fixes  # summit positions corrected against LiDAR HD (config/place_fixes.json)
+    if moved := apply_fixes(fc):
+        print(f"  corrected the position of {moved} summit(s) from config/place_fixes.json")
     out = WEB_DATA / "osm.geojson"
     out.write_text(json.dumps(fc, ensure_ascii=False), encoding="utf-8")
     kinds: dict[str, int] = {}

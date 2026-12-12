@@ -70,6 +70,8 @@ export interface Place {
   ele: number | null;
   lon: number;
   lat: number;
+  /** Ground altitude from LiDAR HD (python -m aravis drape-osm), for drawing the marker in 3D. */
+  h?: number | null;
 }
 
 /** Routes of a summit: same summit name, or a line passing within `radiusM` of it. */

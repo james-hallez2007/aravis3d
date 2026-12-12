@@ -9,6 +9,8 @@ from __future__ import annotations
 
 import io
 import math
+import os
+import threading
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -60,7 +62,10 @@ def fetch(session: requests.Session, z: int, x: int, y: int, cache: Path) -> byt
         return None
     res.raise_for_status()
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_bytes(res.content)
+    # Write then rename, so two downloads of the same tile at once never leave a half-written file.
+    tmp = path.with_name(f"{path.name}.{os.getpid()}.{threading.get_ident()}.part")
+    tmp.write_bytes(res.content)
+    os.replace(tmp, path)
     return res.content
 
 

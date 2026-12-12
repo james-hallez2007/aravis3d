@@ -20,5 +20,58 @@
     35,
     40,
     45
-  ]
+  ],
+  "terrain_tiles": {
+    "description": "Pre-built 3D terrain (python -m aravis terrain-tiles --area <name>). Levels are Cesium geographic tile levels: level 17 tiles are about 106 m x 153 m here. Each area is every tile of min_level touching the box, refined down to max_level. imagery_zoom: the zoom levels of the pre-rendered map images (winter relief, slope bands).",
+    "grid": 129,
+    "max_error_ratio": 0.5,
+    "source_zoom_offset": 0,
+    "areas": {
+      "test": {
+        "label": "Test: La Clusaz village east, L'Aiguille, Combe de Borderan",
+        "bbox": {
+          "west": 6.42,
+          "south": 45.875,
+          "east": 6.485,
+          "north": 45.91
+        },
+        "min_level": 14,
+        "max_level": 17,
+        "imagery_zoom": [
+          12,
+          17
+        ]
+      },
+      "focus": {
+        "label": "La Clusaz and Manigod ski areas",
+        "bbox": {
+          "west": 6.35,
+          "south": 45.835,
+          "east": 6.5,
+          "north": 45.93
+        },
+        "min_level": 14,
+        "max_level": 17,
+        "imagery_zoom": [
+          11,
+          17
+        ]
+      },
+      "aravis": {
+        "label": "The whole Aravis box",
+        "bbox": {
+          "west": 6.25,
+          "south": 45.77,
+          "east": 6.58,
+          "north": 46.02
+        },
+        "min_level": 11,
+        "max_level": 16,
+        "imagery_zoom": [
+          9,
+          16
+        ]
+      }
+    }
+  }
 }

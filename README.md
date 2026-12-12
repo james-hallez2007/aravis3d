@@ -38,7 +38,9 @@ Open http://localhost:5173. You get:
 - a date and time slider that moves the sun, and terrain shadows you can turn on in the Sun tab,
 - pistes and lifts, and every summit, pass, hut and village as a small dot: only the main summits carry a name, hover a dot for its name and click it for its card.
 
-Moving around with a mouse or trackpad: drag to turn the view around a point, Shift + drag or right-drag to move, scroll or pinch to zoom. The compass button turns the view back to north; the house button returns to the start view. On a phone: one finger moves, two fingers zoom, turn and tilt.
+Moving around with a mouse or trackpad: drag to turn the view around a point (side to side) and tilt it (up and down), Shift + drag or right-drag to move, scroll or pinch to zoom. Keyboard: arrows or W A S D move over the ground, Q and E turn, R and F go up and down. The compass button turns the view back to north; the house button returns to the start view. On a phone: one finger moves, two fingers zoom, turn and tilt.
+
+Picture quality (Layers button): "high" draws every screen pixel (2 per point on a Retina screen) with finer terrain and images; "balanced" is lighter. The map starts in high and switches to balanced by itself, once, if frames get slow while moving.
 
 The map only draws a new picture when something changes, so it uses almost no battery when you leave it open.
 
@@ -102,6 +104,58 @@ Open the files in `data/work/` in QGIS to look at them. Aspect rasters are in La
 
 ---
 
+## Milestone 3b — accurate 3D terrain (pre-built LiDAR HD tiles)
+
+The map can show pre-built terrain tiles instead of building every tile in the browser: sharper, lit by the
+sun from real surface normals, and much lighter for the browser. Build a small test area first:
+
+```bash
+python -m aravis geoid                       # the IGN69 -> WGS84 height conversion (RAF20), checked against PROJ
+python -m aravis terrain-tiles --area test   # about 330 Mapterhorn tiles to download, 2,380 terrain tiles
+python -m aravis validate-terrain            # tiles, seams, accuracy, summits -> data/work/terrain_validation.txt
+```
+
+Then open the map with `?terrain=new` (for example http://localhost:5173/?terrain=new&view=borderan&fps=1).
+`?terrain=classic` is the previous terrain (the new one is now the default).
+`?view=` takes `la-clusaz`, `manigod`, `balme`, `etale`, `beauregard`, `borderan`, `pointe-percee`, `roche-perfia`
+or `aravis`; `?fps=1` shows the frame rate and how long the view took to load.
+
+When the test area looks right: `--area focus` (La Clusaz and Manigod, about 1,200 downloads and 11,500 tiles),
+then `--area aravis` (the whole box at lower detail, about 2,250 downloads and 21,800 tiles). The areas and the
+level of detail are in `config/area.json` under `terrain_tiles`. The tiles go to `web/public/terrain/` (not in git).
+
+**For a smooth map, also pre-render the map images and put altitudes on the map data:**
+
+```bash
+python -m aravis drape-osm                   # LiDAR altitudes on summits, pistes and lifts (once, and after each `osm`)
+python -m aravis build --area focus          # terrain tiles + map images (winter relief, slope bands) in one go
+```
+
+`imagery-tiles --area <name>` makes only the images (into `web/public/imagery/`). With them, the browser no
+longer computes anything where the areas are built: it only displays tiles, which is what keeps zooming smooth.
+
+How it works:
+- **Heights**: Mapterhorn tiles, which in France carry IGN LiDAR HD (checked in Phase 0: same as IGN's 0.5 m
+  MNT within 0.01 m). Cesium needs heights above the WGS84 ellipsoid, not above sea level, so every sample gets
+  `ellipsoid height = IGN69 altitude + N`, with N from IGN's RAF20 grid (`pipeline/aravis/data/fr_ign_RAF20.tif`,
+  51.0 m at La Clusaz, 50 to 52 m across the Aravis). The viewer uses the same grid (`web/src/geoid-raf20.json`).
+- **Tiles**: Cesium quantized-mesh 1.0 with vertex normals, geographic tiling. Each tile samples a 129 x 129 grid
+  and keeps only the triangles needed to stay within half of Cesium's error budget for that level; level 17
+  tiles are about 106 m x 153 m with vertices down to 0.8 m apart. Neighbouring tiles share identical edge
+  vertices, so they meet without cracks.
+- **Outside the built areas** the map makes tiles in the background workers from Mapterhorn, with the same
+  height reference and normals.
+
+Two more checks before the route data is changed:
+
+```bash
+python -m aravis place-fix                   # summit positions against LiDAR HD (Roche Perfia); --apply to save
+python -m aravis metrics-v2                  # route numbers from 0.8 m LiDAR HD -> data/work/, with a comparison
+python -m aravis metrics-v2 --apply          # only after reading data/work/route_metrics_comparison.txt
+```
+
+---
+
 ## Milestone 4 — database and API
 
 ```bash
@@ -128,7 +182,7 @@ Claude reads each description and lists the places it names; the script matches 
 ## Tests
 
 ```bash
-cd web && npm test && cd ..           # terrain maths, GPX, time zones (11 tests)
+cd web && npm test && cd ..           # terrain maths, GPX, time zones, RAF20, terrain tiles
 python -m pytest                      # pipeline, AI helpers and GPX (API database tests are skipped)
 ```
 
@@ -152,7 +206,11 @@ web/                    3D viewer: Vite + TypeScript + CesiumJS
   src/terrarium.ts      loads and decodes the Mapterhorn terrain tiles
   src/tile.worker.ts    background worker: downloads tiles, decodes heights, paints layers
   src/tiles.ts          sends tile jobs to the workers
-  src/layers.ts         3D terrain, computed layers, IGN layers
+  src/layers.ts         3D terrain (classic), computed layers, IGN layers
+  src/terrain.ts        the new 3D terrain: pre-built tiles + browser-made tiles elsewhere
+  src/geoterrain.ts     browser-made terrain tiles (geographic grid, RAF20, normals)
+  src/geoid.ts          IGN69 -> WGS84 heights (RAF20 grid in src/geoid-raf20.json)
+  src/labels.ts         names on the map as sharp HTML tags (summits, routes with a leader line)
   src/overlays.ts       pistes, lifts, summits, routes
   src/main.ts           the viewer and its controls
 pipeline/aravis/        data pipeline (python -m aravis ...)
@@ -161,6 +219,15 @@ pipeline/aravis/        data pipeline (python -m aravis ...)
   lidar.py              IGN LiDAR HD tiles (WMS-R download)
   terrain.py            mosaic, slope, aspect (block by block)
   metrics.py            per-route numbers
+  metrics_v2.py         per-route numbers from full-resolution LiDAR HD, compared before use
+  geoid.py              IGN69 -> WGS84 heights with IGN RAF20 (grid in aravis/data/)
+  martini.py            mesh simplification for terrain tiles (RTIN)
+  qmesh.py              Cesium quantized-mesh encoder and decoder
+  terrain_tiles.py      pre-built 3D terrain tiles
+  validate_terrain.py   checks of the tiles, seams, accuracy and summits
+  places.py             summit positions checked against LiDAR HD
+  imagery_tiles.py      pre-rendered winter relief and slope-band images
+  drape_osm.py          LiDAR altitudes on OpenStreetMap summits, pistes and lifts
   load_db.py            GeoJSON -> PostGIS
 api/                    FastAPI + PostGIS (schema in api/sql/schema.sql)
 ai/                     gen-AI scripts, prompts and tests
@@ -174,7 +241,7 @@ data/                   downloads and intermediate files (not in git)
 Show these on the site (the viewer's credit line already does for the layers it uses):
 
 - Terrain: Mapterhorn (Copernicus DEM, IGN LiDAR HD and others) — see https://mapterhorn.com/attribution
-- IGN LiDAR HD, BD ORTHO, Plan IGN — © IGN, Licence Ouverte / Etalab 2.0
+- IGN LiDAR HD, BD ORTHO, Plan IGN, RAF20 height grid — © IGN, Licence Ouverte / Etalab 2.0 (RAF20 file converted by the PROJ project)
 - Pistes, lifts, summits — © OpenStreetMap contributors, ODbL
 - Routes — © camptocamp.org contributors, CC BY-SA 3.0 (text we derive from them must stay CC BY-SA)
 
@@ -183,6 +250,6 @@ Strava data is not used: its API terms forbid showing other users' activities an
 ## Troubleshooting
 
 - **The map stays black**: open the browser console (F12). A red error about `tiles.mapterhorn.com` means a network or firewall problem.
-- **The map feels slow**: turn off "Cast shadows" in the Sun tab and the aspect colours in the Map tab, and close other heavy tabs. Chrome and Safari both work; Chrome is usually smoother for 3D.
+- **The map feels slow**: build the area you look at (`python -m aravis build --area focus`) and run `python -m aravis drape-osm`; turn off "Sunlight and shadows" and the aspect colours; close other heavy tabs. Chrome and Safari both work; Chrome is usually smoother for 3D.
 - **`pip install` fails on rasterio**: update pip (`python -m pip install -U pip`) and use Python 3.11–3.13, which have ready-made wheels.
 - **Port already in use**: something else uses 5173, 5432 or 8000; stop it or change the port in `web/vite.config.ts` / `docker-compose.yml`.

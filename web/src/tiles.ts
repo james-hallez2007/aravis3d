@@ -11,11 +11,11 @@ type JobInput = WithoutId<TileJob>;
 const WORKERS = Math.max(2, Math.min(4, (navigator.hardwareConcurrency || 4) - 2));
 // Jobs waiting per kind before we tell Cesium "busy, ask again later". Cesium asks again for the
 // tiles it still needs, nearest first, so a fast camera move does not leave a long queue of stale tiles.
-const LIMIT: Record<Kind, number> = { heights: 16, hillshade: 12, slope: 8, aspect: 8 };
+const LIMIT: Record<Kind, number> = { heights: 16, geo: 16, hillshade: 12, slope: 8, aspect: 8 };
 
 let pool: Worker[] | null = null;
 const waiting = new Map<number, { resolve: (r: TileReply) => void; worker: number }>();
-const busy: Record<Kind, number> = { heights: 0, hillshade: 0, slope: 0, aspect: 0 };
+const busy: Record<Kind, number> = { heights: 0, geo: 0, hillshade: 0, slope: 0, aspect: 0 };
 let nextId = 1;
 
 function workers(): Worker[] {
@@ -50,12 +50,24 @@ function workerFor(z: number, x: number, y: number): number {
   return h % WORKERS;
 }
 
+/** For a geographic terrain tile: the worker of the Mapterhorn tile under its centre (so its heights are reused). */
+function workerForGeo(level: number, x: number, y: number): number {
+  const w = 180 / 2 ** level;
+  const lon = -180 + (x + 0.5) * w;
+  const lat = 90 - (y + 0.5) * w;
+  const z = Math.max(0, Math.min(TERRAIN_MAX_ZOOM, level - 2));
+  const n = 2 ** z;
+  const mx = Math.floor(((lon + 180) / 360) * n);
+  const my = Math.floor(((1 - Math.asinh(Math.tan((lat * Math.PI) / 180)) / Math.PI) / 2) * n);
+  return workerFor(z, mx, my);
+}
+
 export const tileBusy = (kind: Kind) => busy[kind] >= LIMIT[kind];
 
 export function runTile(job: JobInput): Promise<TileReply> {
   const list = workers();
   const id = nextId++;
-  const worker = workerFor(job.z, job.x, job.y);
+  const worker = job.kind === "geo" ? workerForGeo(job.z, job.x, job.y) : workerFor(job.z, job.x, job.y);
   busy[job.kind]++;
   return new Promise<TileReply>((resolve) => {
     waiting.set(id, { resolve, worker });

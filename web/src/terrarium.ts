@@ -110,3 +110,45 @@ export function resample(w: HeightWindow, size: number): Float32Array {
   }
   return out;
 }
+
+/**
+ * Heights at every (latitude row, longitude column) from the zoom-z tiles, bilinear between pixel
+ * centres, across tile boundaries; where a tile is missing, its nearest ancestor is used.
+ * Used for the terrain tiles made in the browser (src/geoterrain.ts).
+ */
+export async function gridHeights(z: number, lons: Float64Array, lats: Float64Array): Promise<Float64Array> {
+  const n = 2 ** z;
+  const MAX_LAT = 85.0511; // Web Mercator stops here: the poles of the coarsest tiles use the edge rows
+  const gx = Array.from(lons, (lon) => ((Math.min(Math.max(lon, -180), 180) + 180) / 360) * n * TILE_SIZE - 0.5);
+  const gy = Array.from(lats, (lat) => {
+    const l = (Math.min(Math.max(lat, -MAX_LAT), MAX_LAT) * Math.PI) / 180;
+    return ((1 - Math.asinh(Math.tan(l)) / Math.PI) / 2) * n * TILE_SIZE - 0.5;
+  });
+  const tx0 = Math.floor(Math.floor(Math.min(...gx)) / TILE_SIZE), tx1 = Math.floor((Math.floor(Math.max(...gx)) + 1) / TILE_SIZE);
+  const ty0 = Math.floor(Math.floor(Math.min(...gy)) / TILE_SIZE), ty1 = Math.floor((Math.floor(Math.max(...gy)) + 1) / TILE_SIZE);
+  const nx = tx1 - tx0 + 1;
+  const wins = await Promise.all(
+    Array.from({ length: (ty1 - ty0 + 1) * nx }, (_, i) =>
+      heightWindow(z, (((tx0 + (i % nx)) % n) + n) % n, Math.min(n - 1, Math.max(0, ty0 + Math.floor(i / nx)))),
+    ),
+  );
+  const pixel = (x: number, y: number): number => {
+    const tx = Math.floor(x / TILE_SIZE), ty = Math.floor(y / TILE_SIZE);
+    const w = ty < ty0 || ty > ty1 || tx < tx0 || tx > tx1 ? null : wins[(ty - ty0) * nx + (tx - tx0)];
+    if (!w) return 0;
+    const i = x - tx * TILE_SIZE, j = y - ty * TILE_SIZE;
+    if (w.span === TILE_SIZE) return w.tile[Math.min(TILE_SIZE - 1, Math.max(0, j)) * TILE_SIZE + Math.min(TILE_SIZE - 1, Math.max(0, i))];
+    return sample(w, (i + 0.5) / TILE_SIZE, (j + 0.5) / TILE_SIZE);
+  };
+  const out = new Float64Array(lats.length * lons.length);
+  for (let r = 0; r < lats.length; r++) {
+    const y0 = Math.floor(gy[r]), fy = gy[r] - y0;
+    for (let c = 0; c < lons.length; c++) {
+      const x0 = Math.floor(gx[c]), fx = gx[c] - x0;
+      const top = pixel(x0, y0) * (1 - fx) + pixel(x0 + 1, y0) * fx;
+      const bottom = pixel(x0, y0 + 1) * (1 - fx) + pixel(x0 + 1, y0 + 1) * fx;
+      out[r * lons.length + c] = top * (1 - fy) + bottom * fy;
+    }
+  }
+  return out;
+}

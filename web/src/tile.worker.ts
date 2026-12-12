@@ -2,16 +2,19 @@
 // Background thread: downloads Mapterhorn tiles, decodes the heights and paints the computed layers.
 // Doing this here keeps the page smooth while the map loads (src/tiles.ts sends the jobs).
 import { analyseTile, paintLayer, type LayerKind } from "./paint.ts";
-import { heightWindow, resample, sample, TILE_SIZE } from "./terrarium.ts";
+import { gridHeights, heightWindow, resample, sample, TILE_SIZE } from "./terrarium.ts";
 import type { SlopeAspect } from "./analysis.ts";
+import { buildGeoTile, geoRect, sourceZoom, type GeoTileData } from "./geoterrain.ts";
 
 export type TileJob =
   | { id: number; kind: "heights"; z: number; x: number; y: number; n: number }
+  | { id: number; kind: "geo"; z: number; x: number; y: number; n: number } // z = geographic level, y from the north
   | { id: number; kind: LayerKind; z: number; x: number; y: number };
 
 export interface TileReply {
   id: number;
   heights?: Float32Array<ArrayBuffer>; // n x n samples, rows north to south
+  geo?: GeoTileData; // a ready-to-use terrain tile (new terrain, outside the pre-built areas)
   rgba?: Uint8ClampedArray<ArrayBuffer> | null; // 512 x 512 pixels; null = nothing to draw
   error?: string;
 }
@@ -45,6 +48,17 @@ async function run(job: TileJob): Promise<[TileReply, Transferable[]]> {
       }
     }
     return [{ id: job.id, heights }, [heights.buffer]];
+  }
+  if (job.kind === "geo") {
+    // fetch the source tiles first (async), then build the tile from the cached heights
+    const rect = geoRect(job.z, job.x, job.y);
+    const m = job.n + 2;
+    const dx = (rect.east - rect.west) / (job.n - 1), dy = (rect.north - rect.south) / (job.n - 1);
+    const lons = Float64Array.from({ length: m }, (_, i) => rect.west + (i - 1) * dx);
+    const lats = Float64Array.from({ length: m }, (_, i) => rect.north - (i - 1) * dy);
+    const alt = await gridHeights(sourceZoom(job.z, job.n), lons, lats);
+    const geo = buildGeoTile(rect, job.n, () => alt);
+    return [{ id: job.id, geo }, [geo.quantized.buffer, geo.normals.buffer]];
   }
   const a = await analysisFor(job.z, job.x, job.y);
   const rgba = a ? paintLayer(job.kind, a) : null;

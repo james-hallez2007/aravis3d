@@ -4,128 +4,169 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Aravis 3D</title>
-    <meta name="description" content="3D winter map of La Clusaz, Manigod and the Aravis: slope angles, sun and shadows, pistes and ski-touring routes." />
+    <meta name="description" content="3D winter map of La Clusaz, Manigod and the Aravis: ski-touring routes, slope angles, sun and shadows." />
     <link rel="stylesheet" href="/src/style.css" />
   </head>
   <body>
+    <header id="topbar">
+      <a class="brand" href="./" aria-label="Aravis 3D">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 19l6.5-11 3.5 5.5 2.5-3.5L22 19z" /></svg>
+        <span>aravis 3d</span>
+      </a>
+      <div class="search" role="search">
+        <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.5" /><path d="M10.5 10.5L14 14" /></svg>
+        <input type="search" id="f-text" data-i18n-placeholder="searchPlaceholder" placeholder="search a summit or a route" autocomplete="off" aria-controls="search-results" />
+        <ul id="search-results" class="search-results" role="listbox" hidden></ul>
+      </div>
+      <div class="top-actions">
+        <div class="seg lang" role="group" aria-label="Language">
+          <button type="button" data-lang="en">en</button>
+          <button type="button" data-lang="fr">fr</button>
+        </div>
+        <button type="button" id="about-btn" class="tb-icon" data-i18n-title="about" title="About this map">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 11v6M12 7.5v.5" /></svg>
+        </button>
+      </div>
+    </header>
+
     <div id="globe"></div>
     <div id="loading" class="toast" data-i18n="loadingTerrain">Loading terrain…</div>
     <p id="move-hint" class="move-hint" role="status"></p>
     <div id="tip" class="tip" role="tooltip" hidden><b id="tip-name"></b><span id="tip-meta"></span></div>
 
-    <div class="map-tools">
-      <button type="button" id="compass" class="tool" data-i18n-title="faceNorth" title="Face north">
-        <svg id="compass-needle" viewBox="0 0 24 24" aria-hidden="true"><path class="north" d="M12 3l3.2 9h-6.4z" /><path class="south" d="M8.8 12h6.4L12 21z" /></svg>
+    <aside id="panel" aria-label="Routes">
+      <button type="button" id="collapse" class="collapse" aria-expanded="true" aria-controls="panel-body" title="Hide panel">
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3L5 8l5 5" /></svg>
       </button>
-      <button type="button" id="home" class="tool" data-i18n-title="startView" title="Back to the start view">
-        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 7.5L8 3l5.5 4.5M4 6.5V13h8V6.5" /></svg>
-      </button>
-    </div>
-
-    <aside id="panel" aria-label="Map controls">
-      <header class="masthead">
-        <div class="brand">
-          <h1>Aravis 3D</h1>
-          <p data-i18n="subtitle">La Clusaz, Manigod and the Aravis</p>
-        </div>
-        <div class="lang" role="group" aria-label="Language">
-          <button type="button" data-lang="en">EN</button>
-          <button type="button" data-lang="fr">FR</button>
-        </div>
-        <button type="button" id="collapse" class="icon-btn" aria-expanded="true" aria-controls="panel-body" title="Hide panel">
-          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 10l5-5 5 5" /></svg>
-        </button>
-      </header>
-
       <div id="panel-body">
-        <nav class="tabs" role="tablist" aria-label="Panel sections">
-          <button type="button" role="tab" id="tab-routes" aria-controls="pane-routes" aria-selected="true" data-i18n="tabRoutes">Routes</button>
-          <button type="button" role="tab" id="tab-map" aria-controls="pane-map" aria-selected="false" data-i18n="tabMap">Map</button>
-          <button type="button" role="tab" id="tab-sun" aria-controls="pane-sun" aria-selected="false" data-i18n="tabSun">Sun</button>
-        </nav>
+        <section class="block">
+          <h2 class="label" data-i18n="aspect">aspect</h2>
+          <div class="rose-grid" aria-describedby="rose-hint">
+            <button type="button" data-asp="NW">NW</button><button type="button" data-asp="N">N</button><button type="button" data-asp="NE">NE</button>
+            <button type="button" data-asp="W">W</button><span class="rose-centre" aria-hidden="true"></span><button type="button" data-asp="E">E</button>
+            <button type="button" data-asp="SW">SW</button><button type="button" data-asp="S">S</button><button type="button" data-asp="SE">SE</button>
+          </div>
+          <p class="hint" id="rose-hint" data-i18n="roseHint">Tap to keep only routes facing these ways.</p>
+        </section>
 
-        <!-- Routes: finder and list -->
-        <section class="pane" id="pane-routes" role="tabpanel" aria-labelledby="tab-routes">
-          <label class="search">
-            <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.5" /><path d="M10.5 10.5L14 14" /></svg>
-            <input type="search" id="f-text" data-i18n-placeholder="searchPlaceholder" placeholder="Summit or route name" autocomplete="off" />
+        <section class="block">
+          <label class="slider">
+            <span class="slider-head"><span class="label" data-i18n="maxSteep">steepest 100 m</span><output id="f-steep-out">any</output></span>
+            <input type="range" id="f-steep" min="25" max="50" step="1" value="50" />
           </label>
-
-          <div class="filters">
-            <fieldset class="rose" aria-describedby="rose-hint">
-              <legend data-i18n="aspect">Aspect</legend>
-              <div class="rose-grid">
-                <button type="button" data-asp="NW">NW</button><button type="button" data-asp="N">N</button><button type="button" data-asp="NE">NE</button>
-                <button type="button" data-asp="W">W</button><span class="rose-centre" aria-hidden="true"></span><button type="button" data-asp="E">E</button>
-                <button type="button" data-asp="SW">SW</button><button type="button" data-asp="S">S</button><button type="button" data-asp="SE">SE</button>
-              </div>
-              <p class="hint" id="rose-hint" data-i18n="roseHint">Tap to keep only routes facing these ways.</p>
-            </fieldset>
-
-            <div class="sliders">
-              <label class="slider">
-                <span class="slider-head"><span data-i18n="maxSteep">Steepest 100 m</span><output id="f-steep-out">any</output></span>
-                <input type="range" id="f-steep" min="25" max="50" step="1" value="50" />
-              </label>
-              <label class="slider">
-                <span class="slider-head"><span data-i18n="maxGrade">Ski grade up to</span><output id="f-grade-out">any</output></span>
-                <input type="range" id="f-grade" min="1" max="6" step="1" value="6" />
-              </label>
-            </div>
-          </div>
-
-          <div class="results-head">
-            <p id="f-count" aria-live="polite"></p>
-            <button type="button" id="f-reset" class="text-btn" data-i18n="reset">Clear filters</button>
-          </div>
-          <ol id="route-list" class="route-list"></ol>
-          <p class="hint" id="data-note" hidden></p>
+          <label class="slider">
+            <span class="slider-head"><span class="label" data-i18n="maxGrade">ski grade up to</span><output id="f-grade-out">any</output></span>
+            <input type="range" id="f-grade" min="1" max="6" step="1" value="6" />
+          </label>
         </section>
 
-        <!-- Map: base map and layers -->
-        <section class="pane" id="pane-map" role="tabpanel" aria-labelledby="tab-map" hidden>
-          <h2 data-i18n="base">Base map</h2>
-          <div class="seg" role="radiogroup">
-            <label><input type="radio" name="base" value="relief" checked /><span data-i18n="relief">Relief</span></label>
-            <label><input type="radio" name="base" value="ortho" /><span data-i18n="ortho">Aerial photo</span></label>
-            <label><input type="radio" name="base" value="plan" /><span data-i18n="plan">Plan IGN</span></label>
+        <section class="block">
+          <h2 class="label" data-i18n="lineColour">line colour</h2>
+          <div class="seg wide" role="radiogroup" id="colour-mode">
+            <button type="button" data-mode="activity" aria-pressed="true" data-i18n="byActivity">activity</button>
+            <button type="button" data-mode="difficulty" aria-pressed="false" data-i18n="byDifficulty">difficulty</button>
           </div>
-
-          <h2 data-i18n="layers">Layers</h2>
-          <ul class="switches">
-            <li>
-              <label class="switch"><input type="checkbox" role="switch" id="lyr-slope" checked /><span data-i18n="slope">Slope angle</span></label>
-              <div class="ramp" aria-hidden="true"><i style="--c: rgba(245, 214, 0, 0.75)"></i><i style="--c: rgba(242, 140, 0, 0.8)"></i><i style="--c: rgba(222, 38, 28, 0.8)"></i><i style="--c: rgba(120, 40, 150, 0.85)"></i></div>
-              <div class="ramp-ticks" aria-hidden="true"><span>30°</span><span>35°</span><span>40°</span><span>45°</span></div>
-            </li>
-            <li><label class="switch"><input type="checkbox" role="switch" id="lyr-aspect" /><span data-i18n="aspectLayer">Aspect colours</span></label></li>
-            <li><label class="switch"><input type="checkbox" role="switch" id="lyr-routes" checked /><span data-i18n="routes">Routes</span></label>
-              <div class="line-key" aria-hidden="true">
-                <span><i class="ln"></i><span data-i18n="legendPublished">Track published at the source</span></span>
-                <span><i class="ln dashed"></i><span data-i18n="legendApprox">Approximate, drawn from the description</span></span>
-                <span><i class="ln faint"></i><span data-i18n="legendHidden">Selected route: faint where the terrain hides it</span></span>
-                <span><i class="ln act-ski"></i><span data-i18n="actSki">Ski touring</span><i class="ln act-snow"></i><span data-i18n="actSnow">Snow, ice and mixed</span><i class="ln act-rock"></i><span data-i18n="actRock">Rock</span></span>
-              </div>
-            </li>
-            <li><label class="switch"><input type="checkbox" role="switch" id="lyr-pistes" checked /><span data-i18n="pistes">Pistes and lifts</span></label></li>
-            <li><label class="switch"><input type="checkbox" role="switch" id="lyr-summits" checked /><span data-i18n="summits">Summits, passes and huts</span></label></li>
-          </ul>
-          <p class="hint" data-i18n="slopeHint">Slope colours appear as you zoom in. They are computed from the terrain model.</p>
+          <h2 class="label" data-i18n="onTheMap">on the map</h2>
+          <div class="seg wide" role="radiogroup" id="map-mode">
+            <button type="button" data-mode="routes" aria-pressed="true" data-i18n="routesSeg">routes</button>
+            <button type="button" data-mode="map" aria-pressed="false" data-i18n="mapOnly">map only</button>
+          </div>
         </section>
 
-        <!-- Sun: date, time, shadows -->
-        <section class="pane" id="pane-sun" role="tabpanel" aria-labelledby="tab-sun" hidden>
-          <output id="sun-time-out" class="clock">11:00</output>
-          <input type="range" id="sun-time" min="420" max="1200" step="10" value="660" aria-label="Time of day" />
-          <div class="clock-ticks" aria-hidden="true"><span>07:00</span><span>13:00</span><span>20:00</span></div>
-          <label class="field"><span data-i18n="date">Date</span><input type="date" id="sun-date" /></label>
-          <label class="switch"><input type="checkbox" role="switch" id="shadows" /><span data-i18n="shadows">Cast shadows</span></label>
-          <p class="hint" data-i18n="shadowsHint">Shadows make the map slower to move on older computers.</p>
-        </section>
-
+        <div class="results-head">
+          <h2 class="label" data-i18n="routes">routes</h2>
+          <button type="button" id="f-reset" class="text-btn" data-i18n="reset">clear filters</button>
+          <p id="f-count" aria-live="polite"></p>
+        </div>
+        <ol id="route-list" class="route-list"></ol>
+        <p class="hint" id="data-note" hidden></p>
         <p class="disclaimer" data-i18n="disclaimer">Not a guide. Lines may be wrong. Check the avalanche bulletin and conditions before you go.</p>
       </div>
     </aside>
+
+    <nav id="toolbar" aria-label="Map tools">
+      <button type="button" class="tool" id="tb-layers" data-pop="pop-layers" data-i18n-title="layers" title="Layers">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l9 5-9 5-9-5z" /><path d="M3 12.5l9 5 9-5" /><path d="M3 16.5l9 5 9-5" /></svg>
+      </button>
+      <button type="button" class="tool" id="tb-zoom-in" data-i18n-title="zoomIn" title="Zoom in">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" /><path d="M15.5 15.5L21 21M10.5 7.5v6M7.5 10.5h6" /></svg>
+      </button>
+      <button type="button" class="tool" id="tb-zoom-out" data-i18n-title="zoomOut" title="Zoom out">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" /><path d="M15.5 15.5L21 21M7.5 10.5h6" /></svg>
+      </button>
+      <button type="button" class="tool" id="tb-slope" aria-pressed="false" data-i18n-title="slope" title="Slope angle">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20h18M3 20L19 6" /><path d="M10 20a7 7 0 0 0-1.6-4.4" /></svg>
+      </button>
+      <button type="button" class="tool" id="home" data-i18n-title="startView" title="Back to the start view">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-7 8 7M6.5 9.5V20h11V9.5" /><path d="M10 20v-5h4v5" /></svg>
+      </button>
+      <button type="button" class="tool" id="compass" data-i18n-title="faceNorth" title="Face north">
+        <svg id="compass-needle" viewBox="0 0 24 24" aria-hidden="true"><circle class="ring" cx="12" cy="12" r="9" /><path class="north" d="M12 4.5l2.6 7.5H9.4z" /><path class="south" d="M9.4 12h5.2L12 19.5z" /></svg>
+      </button>
+      <button type="button" class="tool" id="tb-locate" data-i18n-title="locate" title="Show where I am">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="6" /><circle cx="12" cy="12" r="1.5" class="fill" /><path d="M12 2v4M12 18v4M2 12h4M18 12h4" /></svg>
+      </button>
+      <button type="button" class="tool" id="tb-labels" aria-pressed="true" data-i18n-title="summits" title="Summits and names">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 20l6-10 4 6 3-4 7 8z" /><path d="M15 5h6M18 2v6" /></svg>
+      </button>
+      <button type="button" class="tool" id="tb-sun" data-pop="pop-sun" data-i18n-title="tabSun" title="Sun and shadows">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4" /><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8" /></svg>
+      </button>
+      <button type="button" class="tool photo" id="tb-photo" aria-pressed="false" data-i18n-title="ortho" title="Aerial photo">
+        <span aria-hidden="true"></span>
+      </button>
+    </nav>
+
+    <div id="pop-layers" class="popover" hidden>
+      <h2 class="label" data-i18n="base">base map</h2>
+      <div class="seg wide" role="radiogroup">
+        <label><input type="radio" name="base" value="relief" checked /><span data-i18n="relief">winter relief</span></label>
+        <label><input type="radio" name="base" value="ortho" /><span data-i18n="ortho">aerial photo</span></label>
+        <label><input type="radio" name="base" value="plan" /><span data-i18n="plan">Plan IGN</span></label>
+      </div>
+      <h2 class="label" data-i18n="layers">layers</h2>
+      <ul class="switches">
+        <li>
+          <label class="switch"><input type="checkbox" role="switch" id="lyr-slope" /><span data-i18n="slope">Slope angle</span></label>
+          <div class="ramp" aria-hidden="true"><i style="--c: rgba(245, 214, 0, 0.75)"></i><i style="--c: rgba(242, 140, 0, 0.8)"></i><i style="--c: rgba(222, 38, 28, 0.8)"></i><i style="--c: rgba(120, 40, 150, 0.85)"></i></div>
+          <div class="ramp-ticks" aria-hidden="true"><span>30°</span><span>35°</span><span>40°</span><span>45°</span></div>
+        </li>
+        <li><label class="switch"><input type="checkbox" role="switch" id="lyr-aspect" /><span data-i18n="aspectLayer">Aspect colours</span></label></li>
+        <li><label class="switch"><input type="checkbox" role="switch" id="lyr-routes" checked /><span data-i18n="routesLayer">Routes</span></label></li>
+        <li><label class="switch"><input type="checkbox" role="switch" id="lyr-pistes" checked /><span data-i18n="pistes">Pistes and lifts</span></label></li>
+        <li><label class="switch"><input type="checkbox" role="switch" id="lyr-summits" checked /><span data-i18n="summits">Summits and names</span></label></li>
+      </ul>
+      <h2 class="label quality-head" data-i18n="quality">picture quality</h2>
+      <div class="seg wide" role="radiogroup" id="quality">
+        <button type="button" data-q="high" aria-pressed="true" data-i18n="qualityHigh">high</button>
+        <button type="button" data-q="balanced" aria-pressed="false" data-i18n="qualityBalanced">balanced</button>
+      </div>
+      <p class="hint" data-i18n="qualityHint">High draws every screen pixel. Balanced is lighter for older computers; the map switches by itself if it gets slow.</p>
+    </div>
+
+    <div id="pop-sun" class="popover" hidden>
+      <h2 class="label" data-i18n="sunTitle">sun and shadows</h2>
+      <output id="sun-time-out" class="clock">11:00</output>
+      <input type="range" id="sun-time" min="420" max="1200" step="10" value="660" aria-label="Time of day" />
+      <div class="clock-ticks" aria-hidden="true"><span>07:00</span><span>13:00</span><span>20:00</span></div>
+      <label class="field"><span data-i18n="date">Date</span><input type="date" id="sun-date" /></label>
+      <label class="switch"><input type="checkbox" role="switch" id="shadows" /><span data-i18n="shadows">Sunlight and shadows</span></label>
+      <p class="hint" data-i18n="shadowsHint">Lights the mountains from the sun at this date and time, with cast shadows.</p>
+    </div>
+
+    <section id="legend" class="legend">
+      <button type="button" id="legend-toggle" aria-expanded="true" aria-controls="legend-body"><span data-i18n="legend">legend</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4" /></svg></button>
+      <ul id="legend-body">
+        <li id="legend-colours"></li>
+        <li class="sep"></li>
+        <li><i class="ln"></i><span data-i18n="legendPublished">solid: track published at the source</span></li>
+        <li><i class="ln dashed"></i><span data-i18n="legendApprox">dashed: approximate line drawn from the description</span></li>
+        <li><i class="conf">●●○</i><span data-i18n="legendConfidence">confidence in an approximate line: high, medium, low</span></li>
+        <li><i class="ln faint"></i><span data-i18n="legendHidden">faint: hidden behind the terrain</span></li>
+        <li><i class="mk start"></i><span data-i18n="start">start</span></li>
+        <li><i class="mk top"></i><span data-i18n="top">top</span></li>
+      </ul>
+    </section>
 
     <article id="route-card" class="card" hidden aria-live="polite">
       <button type="button" class="icon-btn close" id="route-close" title="Close">
@@ -133,10 +174,10 @@
       </button>
       <button type="button" class="summit link-btn" id="rc-summit"></button>
       <h2 id="rc-title"></h2>
-      <ul class="tags" id="rc-tags"></ul>
+      <ul class="chips" id="rc-tags"></ul>
       <dl class="stats" id="rc-facts"></dl>
       <p class="start" id="rc-start" hidden></p>
-      <p class="terrain-head" id="rc-terrain-head" hidden data-i18n="fromTerrain">Measured on the LiDAR terrain</p>
+      <p class="terrain-head label keepcase" id="rc-terrain-head" hidden data-i18n="fromTerrain">Measured on the LiDAR terrain</p>
       <dl class="stats" id="rc-terrain"></dl>
       <p class="approx" id="rc-approx" hidden data-i18n="approx">Approximate line drawn from the description</p>
       <div class="desc" id="rc-desc" hidden><p id="rc-desc-text"></p><p class="desc-lang" id="rc-desc-lang" hidden></p></div>
@@ -156,15 +197,23 @@
       <p class="summit" id="sc-kind"></p>
       <h2 id="sc-title"></h2>
       <p class="sc-alt" id="sc-alt"></p>
-      <h3 id="sc-routes-head"></h3>
+      <h3 class="label" id="sc-routes-head"></h3>
       <ol class="route-list compact" id="sc-routes"></ol>
-      <h3 data-i18n="nearby">Nearby</h3>
+      <h3 class="label" data-i18n="nearby">nearby</h3>
       <ul class="nearby" id="sc-nearby"></ul>
       <p class="actions">
         <button type="button" id="sc-gpx" class="primary" data-i18n="gpxAll">Download all (GPX)</button>
         <button type="button" class="text-btn copy" data-copy data-i18n="copyLink">Copy link</button>
       </p>
     </article>
+
+    <dialog id="about" class="about">
+      <h2>Aravis 3D</h2>
+      <p data-i18n="aboutText">A 3D winter map of La Clusaz, Manigod and the Aravis, made from IGN LiDAR HD terrain.</p>
+      <p class="disclaimer" data-i18n="disclaimer">Not a guide. Lines may be wrong. Check the avalanche bulletin and conditions before you go.</p>
+      <p class="credits" id="about-credits"></p>
+      <form method="dialog"><button class="primary" data-i18n="close">Close</button></form>
+    </dialog>
 
     <script type="module" src="/src/main.ts"></script>
   </body>
