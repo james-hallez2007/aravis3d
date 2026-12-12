@@ -10,7 +10,8 @@ slope angles, aspect, sun and shadows, route cards with GPX, English and French.
   without backticks; say which Terminal tab (the one running the map, or a free one ending in `%`).
 - Work in phases. Each phase ends with a report and **waits for James's approval** before the next one.
 - Make changes incrementally, run the tests, and show results (screenshots: open the map with `?review=1`).
-- Commit often with a clear message (he uses GitHub Desktop; repo `jam3shall3z-tech/Aravis3D`, private).
+- Commit often with a clear message (he uses GitHub Desktop; repo `james-hallez2007/aravis3d`, **public**
+  since 12 December 2026: never commit keys, `.env`, personal data or tiles; keep data licences next to the data).
 
 ## Status (December 2026)
 
@@ -22,6 +23,8 @@ slope angles, aspect, sun and shadows, route cards with GPX, English and French.
 - **Phase 2 (light and relief): delivered, waiting for James's review.** Next step: he opens
   `http://localhost:5173/?review=1`, which saves a before/after sheet (9 viewpoints) to Downloads; then write
   the Phase 2 report (changes, screenshots, tests, remaining problems) and tune colours/light on real terrain.
+  As of 12 December 2026 the Phase 2 code (`web/src/winter.ts`, review mode, the 26th web test) is **not on
+  GitHub**: `main` holds the Phase 1 + interface code. It should be on James's Mac; get it pushed before reviewing.
 - **Do not start Phase 3 until James approves it.**
 
 ## Rules that always apply
